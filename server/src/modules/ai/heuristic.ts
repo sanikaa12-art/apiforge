@@ -127,6 +127,13 @@ export function heuristicForEndpoint(ep: EndpointDescriptor, opts: GenerationOpt
         gaps.push({ endpoint: label, field, issue: `String field "${field}" has no maxLength`, recommendation: `Add a maxLength (e.g. 255) so oversized payloads are rejected early.`, severity: "medium" });
         if (want("validation")) tests.push(make({ name: `Oversized "${field}" should be rejected`, description: "No maxLength is documented; a 10,000-character value probes whether the server validates length.", category: "validation", body: withBody((b) => (b[field] = "x".repeat(10_000))), assertions: [status("in", [400, 413, 422])] }));
       }
+      if (typeof s.minLength === "number" && s.minLength <= 10_000 && hasJsonBody && want("edge")) {
+        for (const len of [s.minLength - 1, s.minLength]) {
+          if (len < 0) continue; // minLength 0: a negative length is impossible
+          const valid = len >= s.minLength;
+          tests.push(make({ name: `"${field}" with ${len} chars is ${valid ? "accepted" : "rejected"} (minLength ${s.minLength})`, description: `Boundary test: minLength is ${s.minLength}.`, category: "edge", body: withBody((b) => (b[field] = "a".repeat(len))), assertions: [valid ? status("lessThan", 400) : status("in", CLIENT_ERROR)] }));
+        }
+      }
       if (required.includes(field) && typeof s.minLength !== "number") {
         gaps.push({ endpoint: label, field, issue: `Required string "${field}" allows an empty value`, recommendation: "Add minLength: 1 to reject empty strings.", severity: "low" });
         if (want("validation")) tests.push(make({ name: `Empty "${field}" should be rejected`, description: "Required strings usually should not be empty.", category: "validation", body: withBody((b) => (b[field] = "")), assertions: [status("in", CLIENT_ERROR)] }));
@@ -135,6 +142,10 @@ export function heuristicForEndpoint(ep: EndpointDescriptor, opts: GenerationOpt
     if ((s.type === "integer" || s.type === "number") && hasJsonBody) {
       if (typeof s.minimum === "number" && want("edge")) tests.push(make({ name: `"${field}" below minimum (${s.minimum - 1})`, description: `Boundary test: minimum is ${s.minimum}.`, category: "edge", body: withBody((b) => (b[field] = s.minimum - 1)), assertions: [status("in", CLIENT_ERROR)] }));
       if (typeof s.maximum === "number" && want("edge")) tests.push(make({ name: `"${field}" above maximum (${s.maximum + 1})`, description: `Boundary test: maximum is ${s.maximum}.`, category: "edge", body: withBody((b) => (b[field] = s.maximum + 1)), assertions: [status("in", CLIENT_ERROR)] }));
+      // A Set, so a limit is tested once when minimum equals maximum. An exclusive limit is not itself a valid value.
+      for (const limit of new Set([s.exclusiveMinimum === true ? undefined : s.minimum, s.exclusiveMaximum === true ? undefined : s.maximum])) {
+        if (typeof limit === "number" && want("edge")) tests.push(make({ name: `"${field}" exactly at limit (${limit}) is accepted`, description: "Boundary test: the limit itself is valid.", category: "edge", body: withBody((b) => (b[field] = limit)), assertions: [status("lessThan", 400)] }));
+      }
       if (typeof s.minimum !== "number" && typeof s.maximum !== "number") {
         gaps.push({ endpoint: label, field, issue: `Numeric field "${field}" has no minimum/maximum`, recommendation: "Declare a valid range so negative or huge values are rejected.", severity: "medium" });
         if (want("validation")) tests.push(make({ name: `Negative "${field}" should be rejected`, description: "No range is documented; a negative value probes server-side validation.", category: "validation", body: withBody((b) => (b[field] = -1)), assertions: [status("in", CLIENT_ERROR)] }));
