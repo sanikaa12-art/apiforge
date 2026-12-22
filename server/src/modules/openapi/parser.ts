@@ -170,6 +170,23 @@ export function normaliseSpec(doc: any): ParsedSpec {
   };
 }
 
+/** Shortens or pads an example string so it fits the schema's minLength/maxLength. */
+function fitLength(text: string, schema: JsonSchema): string {
+  return text.slice(0, schema.maxLength).trimEnd().padEnd(schema.minLength ?? 0, "x");
+}
+
+/** Emails cannot be cut to length and stay valid, so pick the longest one that fits. */
+function exampleEmail(schema: JsonSchema): string {
+  const emails = ["jane.doe@example.com", "jane@ex.com", "a@b.co"];
+  return emails.find((e) => e.length <= (schema.maxLength ?? Infinity)) ?? "a@b.co";
+}
+
+/** True for "age", "userAge" and "user_age", but not for "page" or "message". */
+function isAgeField(propName: string): boolean {
+  const words = propName.replace(/([a-z])([A-Z])/g, "$1 $2").toLowerCase().split(/[^a-z]+/);
+  return words.includes("age");
+}
+
 /** Builds a realistic example value from a JSON schema. */
 export function exampleFromSchema(schema: JsonSchema | undefined, propName = "", depth = 0): unknown {
   if (!schema || depth > 6) return null;
@@ -194,16 +211,18 @@ export function exampleFromSchema(schema: JsonSchema | undefined, propName = "",
     case "integer":
     case "number": {
       const min = typeof schema.minimum === "number" ? schema.minimum : undefined;
-      if (name.includes("age")) return Math.max(min ?? 0, 30);
-      if (name.includes("price") || name.includes("amount")) return 19.99;
-      return min !== undefined ? min + (type === "integer" ? 1 : 0.5) : 1;
+      const max = typeof schema.maximum === "number" ? schema.maximum : undefined;
+      const fitRange = (n: number) => Math.min(Math.max(n, min ?? -Infinity), max ?? Infinity);
+      if (isAgeField(propName)) return fitRange(30);
+      if (name.includes("price") || name.includes("amount")) return fitRange(type === "integer" ? 20 : 19.99);
+      return fitRange(min !== undefined ? min + (type === "integer" ? 1 : 0.5) : 1);
     }
     case "boolean":
       return true;
     case "string": {
       switch (schema.format) {
         case "email":
-          return "jane.doe@example.com";
+          return exampleEmail(schema);
         case "uuid":
           return "3fa85f64-5717-4562-b3fc-2c963f66afa6";
         case "date-time":
@@ -214,14 +233,13 @@ export function exampleFromSchema(schema: JsonSchema | undefined, propName = "",
         case "url":
           return "https://example.com";
         case "password":
-          return "S3cure-Passw0rd!";
+          return fitLength("S3cure-Passw0rd!", schema);
       }
-      if (name.includes("email")) return "jane.doe@example.com";
-      if (name.includes("name")) return name.includes("user") ? "janedoe" : "Jane Doe";
-      if (name.includes("phone")) return "+1-555-0100";
-      if (name.includes("title")) return "Sample title";
-      const s = "sample";
-      return typeof schema.minLength === "number" && schema.minLength > s.length ? s.padEnd(schema.minLength, "x") : s;
+      if (name.includes("email")) return exampleEmail(schema);
+      if (name.includes("name")) return fitLength(name.includes("user") ? "janedoe" : "Jane Doe", schema);
+      if (name.includes("phone")) return fitLength("+1-555-0100", schema);
+      if (name.includes("title")) return fitLength("Sample title", schema);
+      return fitLength("sample", schema);
     }
     default:
       return null;

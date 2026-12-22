@@ -16,7 +16,7 @@ is required; Claude is an optional, off-by-default add-on.
 |---|---|---|
 | Core workflows function end to end | ✅ Done | Manual browser walkthrough + 7 Playwright e2e tests |
 | Database migrations work | ✅ Done | `20261110161127_init` applied to a fresh DB by every test run and by `db:migrate` |
-| Automated tests executed | ✅ Done | 89 backend (Vitest + Supertest), 9 web unit (Vitest + Testing Library), 7 e2e (Playwright). All pass. |
+| Automated tests executed | ✅ Done | 146 backend (Vitest + Supertest), 9 web unit (Vitest + Testing Library), 7 e2e (Playwright). All pass. |
 | Production build succeeds | ✅ Done | `npm run typecheck && npm run build` exit 0 (re-checked 2026-11-12) |
 | Docker configuration works | ✅ Done | `docker compose up --build`: all 5 services up; smoke test passed (see below) |
 | Documentation complete | ✅ Done | README, docs/ARCHITECTURE.md, docs/API.md, docs/DEPLOYMENT.md |

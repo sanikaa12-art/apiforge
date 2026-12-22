@@ -14,7 +14,7 @@
 | **Auth** | JWT access tokens (15 min, memory only) + rotating httpOnly refresh cookies with reuse detection |
 | **Jobs** | BullMQ + Redis (optional; falls back to in-process execution) |
 | **Test generation** | Built-in rule-based generator (default, free, offline); optional Claude (`claude-opus-5-5`) via the Anthropic SDK |
-| **Testing** | Vitest + Supertest (98 backend/frontend tests), Playwright (7 E2E flows) |
+| **Testing** | Vitest + Supertest (155 backend/frontend tests), Playwright (7 E2E flows) |
 | **Ops** | Multi-stage Dockerfiles, docker-compose, nginx, GitHub Actions CI, Render blueprint |
 
 ---
@@ -140,7 +140,7 @@ Set `REDIS_URL=redis://localhost:6379`, then run `npm run worker` next to the AP
 
 | Command | What it runs |
 |---|---|
-| `npm test -w server` | **94 backend tests**: unit (SSRF classification, assertions, regression diff, variable substitution, encryption, OpenAPI parsing, test generation) and integration (Supertest against a real throwaway PostgreSQL that the test runner starts and deletes). |
+| `npm test -w server` | **146 backend tests**: unit (SSRF classification, assertions, regression diff, variable substitution, encryption, OpenAPI parsing, test generation) and integration (Supertest against a real throwaway PostgreSQL that the test runner starts and deletes). |
 | `npm test -w web` | **9 frontend tests**: Vitest + Testing Library for components and formatting helpers. |
 | `npm run test:e2e` | **7 Playwright flows** in Chromium: auth redirect, registration + validation, dashboard, sending a request with variables, SSRF blocking, collection CRUD, AI generate → approve → run → report. Needs the dev database running and seeded; Playwright starts the API and web servers itself. Run `npx playwright install chromium` once first. |
 | `npm run typecheck` | Strict TypeScript for both apps. |

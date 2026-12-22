@@ -71,6 +71,66 @@ describe("rule-based generator", () => {
   });
 });
 
+describe("minLength boundaries", () => {
+  const rejected = [{ type: "status", operator: "in", expected: [400, 422] }];
+  const accepted = [{ type: "status", operator: "lessThan", expected: 400 }];
+  /** Generates tests for one string field "code" and returns [length sent, assertions] for each minLength test. */
+  const minLengthCases = (code: { minLength: number; maxLength?: number }) => {
+    const endpoint: EndpointDescriptor = {
+      id: "POST /codes", method: "POST", path: "/codes", tags: [], secured: false, parameters: [], responses: {},
+      requestBody: { required: true, contentType: "application/json", schema: { type: "object", required: ["code"], properties: { code: { type: "string", ...code } } } },
+    };
+    return heuristicForEndpoint(endpoint, opts())
+      .tests.filter((t) => t.category === "edge" && t.name.includes("minLength"))
+      .map((t) => [JSON.parse(t.body!).code.length, t.assertions]);
+  };
+
+  it("minLength 3: rejects 2 characters, accepts 3", () => {
+    expect(minLengthCases({ minLength: 3 })).toEqual([[2, rejected], [3, accepted]]);
+  });
+  it("minLength 1: rejects 0 characters, accepts 1", () => {
+    expect(minLengthCases({ minLength: 1 })).toEqual([[0, rejected], [1, accepted]]);
+  });
+  it("minLength 0: accepts 0, with no negative-length test", () => {
+    expect(minLengthCases({ minLength: 0 })).toEqual([[0, accepted]]);
+  });
+  it("minLength and maxLength both 3: rejects 2 characters, accepts 3", () => {
+    expect(minLengthCases({ minLength: 3, maxLength: 3 })).toEqual([[2, rejected], [3, accepted]]);
+  });
+});
+
+describe("minimum/maximum boundaries", () => {
+  const rejected = [{ type: "status", operator: "in", expected: [400, 422] }];
+  const accepted = [{ type: "status", operator: "lessThan", expected: 400 }];
+  /** Generates tests for one integer field "n" and returns [value sent, assertions] for each edge test, lowest value first. */
+  const rangeCases = (n: Record<string, unknown>) => {
+    const endpoint: EndpointDescriptor = {
+      id: "POST /items", method: "POST", path: "/items", tags: [], secured: false, parameters: [], responses: {},
+      requestBody: { required: true, contentType: "application/json", schema: { type: "object", required: ["n"], properties: { n: { type: "integer", ...n } } } },
+    };
+    return heuristicForEndpoint(endpoint, opts())
+      .tests.filter((t) => t.category === "edge")
+      .map((t) => [JSON.parse(t.body!).n, t.assertions])
+      .sort((a, b) => a[0] - b[0]);
+  };
+
+  it("only minimum 18: rejects 17, accepts 18", () => {
+    expect(rangeCases({ minimum: 18 })).toEqual([[17, rejected], [18, accepted]]);
+  });
+  it("only maximum 10: accepts 10, rejects 11", () => {
+    expect(rangeCases({ maximum: 10 })).toEqual([[10, accepted], [11, rejected]]);
+  });
+  it("minimum 1 and maximum 10: rejects 0 and 11, accepts 1 and 10", () => {
+    expect(rangeCases({ minimum: 1, maximum: 10 })).toEqual([[0, rejected], [1, accepted], [10, accepted], [11, rejected]]);
+  });
+  it("minimum and maximum both 5: tests 5 only once", () => {
+    expect(rangeCases({ minimum: 5, maximum: 5 })).toEqual([[4, rejected], [5, accepted], [6, rejected]]);
+  });
+  it("does not expect an exclusive limit itself to be accepted", () => {
+    expect(rangeCases({ minimum: 1, exclusiveMinimum: true, maximum: 10, exclusiveMaximum: true })).toEqual([[0, rejected], [11, rejected]]);
+  });
+});
+
 describe("AI service without a paid provider", () => {
   it("uses the local generator by default and reports no paid dependency", async () => {
     expect(aiStatus()).toMatchObject({ provider: "heuristic", model: null });
